@@ -29,14 +29,29 @@ dependencies {
 tasks.register("generateBootstrapDex") {
     dependsOn("compileReleaseJavaWithJavac")
 
-    val buildToolsDir = "/opt/homebrew/share/android-commandlinetools/build-tools/36.0.0"
-    val d8Path = "$buildToolsDir/d8"
-    val androidJar = "/opt/homebrew/share/android-commandlinetools/platforms/android-36/android.jar"
+    val sdkDir = (findProperty("android.sdk.dir") as? String)
+        ?: System.getenv("ANDROID_HOME")
+        ?: System.getenv("ANDROID_SDK_ROOT")
+        ?: file("${project.rootDir}/local.properties").takeIf { it.exists() }?.readLines()
+            ?.firstOrNull { it.trim().startsWith("sdk.dir=") }
+            ?.substringAfter("sdk.dir=")?.trim()
+        ?: throw GradleException("Android SDK directory not found. Set ANDROID_HOME or android.sdk.dir")
+
+    val buildToolsDir = file("$sdkDir/build-tools/36.0.0")
+    val d8Path = file("$buildToolsDir/d8").absolutePath
+    val androidJar = file("$sdkDir/platforms/android-36/android.jar").absolutePath
     val classesDir = layout.buildDirectory.dir("intermediates/javac/release/compileReleaseJavaWithJavac/classes")
     val outputDir = layout.buildDirectory.dir("outputs/dex")
     val patcherResourcesDir = file("${project.rootDir}/patcher/src/main/resources")
 
     doLast {
+        if (!file(d8Path).exists()) {
+            throw GradleException("d8 not found at $d8Path")
+        }
+        if (!file(androidJar).exists()) {
+            throw GradleException("android.jar not found at $androidJar")
+        }
+
         val outDex = outputDir.get().asFile
         outDex.mkdirs()
 
